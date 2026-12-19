@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      web_ref:
+        description: 'Hijri_cal branch to build the app from'
+        default: 'main'
 
 permissions:
   contents: write   # lets a push to main publish the APK as a GitHub Release
@@ -34,6 +38,15 @@ jobs:
 
       - name: Ensure SDK packages
         run: yes | sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+
+      - name: Get the app files from Hijri_cal (single source of truth)
+        env:
+          WEB_REF: ${{ github.event.inputs.web_ref || 'main' }}
+        run: |
+          git clone --depth 1 --branch "$WEB_REF" https://github.com/ecowatcher/Hijri_cal.git web-src
+          rm -rf www && mkdir www
+          (cd web-src && rm -rf .git .github tests docs sw.js && cp -r . ../www/)
+          ls www
 
       - name: Install dependencies
         run: npm install
