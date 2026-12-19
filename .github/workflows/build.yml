@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write   # lets a push to main publish the APK as a GitHub Release
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -78,15 +82,42 @@ jobs:
           grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Use the stable signing key (so each update installs over the last)
+        # Phone-friendly: add ONE secret, SIGNING_PASSPHRASE (any long random text).
+        # The first run on main makes a keystore, encrypts it with that passphrase and keeps it on the
+        # 'signing-key' branch; every later build decrypts the same key. (SIGNING_DEBUG_KEYSTORE_B64 still works.)
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_DEBUG_KEYSTORE_B64 }}
+          PASS: ${{ secrets.SIGNING_PASSPHRASE }}
+          CAN_SAVE: ${{ github.event_name != 'pull_request' }}
         run: |
+          mkdir -p ~/.android
           if [ -n "$KEYSTORE_B64" ]; then
-            mkdir -p ~/.android && echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-            echo "SIGNED_STABLE=1" >> "$GITHUB_ENV"
-          else
-            echo "::warning::SIGNING_DEBUG_KEYSTORE_B64 secret is not set: this APK can't install over the previous one, and no release is published."
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "SIGNED_STABLE=1" >> "$GITHUB_ENV"; exit 0
           fi
+          if [ -z "$PASS" ]; then
+            echo "::warning::No SIGNING_PASSPHRASE secret: this APK can't install over the previous one, and no release is published."; exit 0
+          fi
+          if git fetch -q --depth=1 origin signing-key 2>/dev/null; then
+            git show origin/signing-key:debug.keystore.enc > ks.enc
+          elif [ "$CAN_SAVE" = "true" ]; then
+            keytool -genkeypair -keystore ks.jks -storetype JKS -alias androiddebugkey -storepass android -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Taqweemi, O=Salem"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in ks.jks -out ks.enc -pass env:PASS
+            rm -f ks.jks
+            work=$(mktemp -d)
+            cp ks.enc "$work/debug.keystore.enc"
+            ( cd "$work" && git init -q && git checkout -q -b signing-key \
+              && printf 'Encrypted signing key for the Taqweemi APK. Decrypted only in the build with the SIGNING_PASSPHRASE secret. Do not delete this branch: updates would stop installing.\n' > README.md \
+              && git add . && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Encrypted signing key" \
+              && git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" signing-key )
+            echo "Created and saved a new encrypted signing key on the signing-key branch."
+          else
+            echo "::warning::No signing key yet; it is created on the first build of main."; exit 0
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in ks.enc -out ~/.android/debug.keystore -pass env:PASS
+          rm -f ks.enc
+          echo "SIGNED_STABLE=1" >> "$GITHUB_ENV"
 
       - name: Add adhan sound
         run: |
