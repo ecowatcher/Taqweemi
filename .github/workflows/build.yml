@@ -3,7 +3,15 @@ name: Build Android APK
 on:
   push:
     branches: [ main ]
+  pull_request:
   workflow_dispatch:
+    inputs:
+      web_ref:
+        description: 'Hijri_cal branch to build the app from'
+        default: 'main'
+
+permissions:
+  contents: write   # lets a push to main publish the APK as a GitHub Release
 
 jobs:
   build:
@@ -25,9 +33,20 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'   # the old default also asks for 'tools', which no longer exists and fails the job
 
       - name: Ensure SDK packages
         run: yes | sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+
+      - name: Get the app files from Hijri_cal (single source of truth)
+        env:
+          WEB_REF: ${{ github.event.inputs.web_ref || 'main' }}
+        run: |
+          git clone --depth 1 --branch "$WEB_REF" https://github.com/ecowatcher/Hijri_cal.git web-src
+          rm -rf www && mkdir www
+          (cd web-src && rm -rf .git .github tests docs sw.js && cp -r . ../www/)
+          ls www
 
       - name: Install dependencies
         run: npm install
@@ -37,12 +56,54 @@ jobs:
 
       - name: Add prayer-alarm permissions
         run: |
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+
+      - name: Add native battery / exact-alarm plugin
+        run: |
+          dir=android/app/src/main/java/com/salem/hijricalendar
+          test -f "$dir/MainActivity.java"
+          cp native/android/PowerPlugin.java native/android/UpdaterPlugin.java native/android/MainActivity.java "$dir/"
+          # let the installer read downloaded updates (app-specific Download folder)
+          fp=android/app/src/main/res/xml/file_paths.xml
+          test -f "$fp"
+          sed -i 's#</paths>#    <external-files-path name="updates" path="Download/" />\n</paths>#' "$fp"
+
+      - name: Set version and build number
+        run: |
+          base=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          ver="$base.${{ github.run_number }}"
+          echo "APP_VER=$ver" >> "$GITHUB_ENV"
+          printf '{"build":%s,"version":"%s"}\n' "${{ github.run_number }}" "$ver" > www/build.json
+          sed -i -E "s/versionCode [0-9]+/versionCode $((1000 + ${{ github.run_number }}))/; s/versionName \"[^\"]*\"/versionName \"$ver\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Use the stable signing key (so each update installs over the last)
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p ~/.android && echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "SIGNED_STABLE=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::SIGNING_DEBUG_KEYSTORE_B64 secret is not set: this APK can't install over the previous one, and no release is published."
+          fi
 
       - name: Add adhan sound
         run: |
           mkdir -p android/app/src/main/res/raw
           cp resources/adhan.wav android/app/src/main/res/raw/adhan.wav
+
+      - name: Add notification icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable
+          cat > android/app/src/main/res/drawable/ic_stat_name.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#FFFFFFFF"
+                android:pathData="M14.5,2.5A9.5,9.5 0,1 0,21.5 16A8,8 0,0 1,14.5 2.5Z"/>
+          </vector>
+          XML
 
       - name: Sync Capacitor
         run: npx cap sync android
@@ -58,3 +119,12 @@ jobs:
           name: hijri-calendar-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish release (main only)
+        if: github.event_name != 'pull_request' && env.SIGNED_STABLE == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk taqweemi.apk
+          gh release create "v$APP_VER" taqweemi.apk --title "تقويمي $APP_VER" --notes "${NOTES:-تحديث}" --target "$GITHUB_SHA"
