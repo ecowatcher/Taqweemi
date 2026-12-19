@@ -151,6 +151,13 @@
   .del{background:var(--bg2);border:none;color:var(--ink2);width:34px;height:34px;border-radius:50%;
     font-size:14px;cursor:pointer;flex:0 0 auto;}
   .del:active{background:var(--nat-soft);color:var(--nat);}
+  .upd-bar{position:fixed;left:12px;right:12px;bottom:calc(16px + var(--safe-b,0px));z-index:9999;display:flex;align-items:center;gap:10px;
+    direction:rtl;padding:12px 14px;border-radius:16px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);
+    font-size:16px;max-width:560px;margin:0 auto;}
+  .upd-bar .upd-t{flex:1;line-height:1.5;}
+  .upd-bar .upd-t small{display:block;color:var(--ink2);font-size:13px;}
+  .upd-bar .upd-go{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer;}
+  .upd-bar .upd-x{background:none;border:0;color:var(--ink2);font-size:20px;cursor:pointer;padding:4px 6px;}
   .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(28px + var(--safe-b));
     background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:var(--r-pill);font-size:13.5px;font-weight:600;
     z-index:60;opacity:0;pointer-events:none;transition:.25s;max-width:90%;text-align:center;}
@@ -355,6 +362,29 @@
   .cell .hd{ font-size:20px; }
   .sheet{ max-width:760px; }
 }
+
+  /* ===== polish v4.6: readability, contrast, focus, numerals, icons ===== */
+  :root{--ink3:#6e7580;}
+  @media (prefers-color-scheme: dark){html:not([data-theme]){--ink3:#8a929f;}}
+  html[data-theme="dark"]{--ink3:#8a929f;}
+  .ico{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+  .icon-btn,.icon-btn.lg{color:var(--ink);display:grid;place-items:center;}   /* legend's .lg rule was leaking onto the header buttons */
+  .icon-btn:focus-visible,.today-chip:focus-visible,.cell:focus-visible,button:focus-visible,select:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px;}
+  ::selection{background:var(--accent-soft);color:var(--ink);}
+  .cell .hd,.cell .gd,.tc-pray .tp-t,.ev .badge .d,.ds-prayer,.daycount{font-variant-numeric:tabular-nums;}
+  .dow span{font-size:12.5px;}
+  .cell .gd{font-size:11px;white-space:nowrap;}
+  .ev .badge .mo{font-size:11px;}
+  .ev .meta .s{font-size:13px;}
+  .sec-h{font-size:15px;color:var(--ink);}
+  .tc-pray .tp-n{font-size:11.5px;}
+  .tc-pray .tp-t{font-size:12.5px;}
+  .ds-prayer .dp-n{font-size:12px;}
+  .today-card .tc-season,.today-card .tc-next .nx-c{font-size:12.5px;}
+  .lg:not(.icon-btn){font-size:12.5px;}
+  .wheel-hint{font-size:12.5px;}
+  .today-chip{min-height:40px;font-size:14px;}
+  .empty-ev{font-size:14.5px;}
 </style>
 </head>
 <body>
@@ -366,10 +396,10 @@
     <div class="title-row">
       <div class="bigtitle" id="bigTitle">—</div>
       <div class="title-actions">
-        <button class="icon-btn lg" id="btnSearch" aria-label="بحث">🔍</button>
-        <button class="icon-btn lg" id="viewToggle" aria-label="عرض السنة">▦</button>
-        <button class="icon-btn lg" id="btnConvert" aria-label="محوّل وحاسبة التواريخ">📅</button>
-        <button class="icon-btn lg" id="btnSettings" aria-label="الإعدادات">⚙</button>
+        <button class="icon-btn lg" id="btnSearch" aria-label="بحث"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+        <button class="icon-btn lg" id="viewToggle" aria-label="عرض السنة"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg></button>
+        <button class="icon-btn lg" id="btnConvert" aria-label="محوّل وحاسبة التواريخ"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3.5v3M16 3.5v3M9 14.5h6M13 12.5l2 2-2 2"/></svg></button>
+        <button class="icon-btn lg" id="btnSettings" aria-label="الإعدادات"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h9M18 7h1M5 17h3M12 17h7"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
       </div>
     </div>
     <div class="subtitle" id="subTitle">—</div>
@@ -658,6 +688,7 @@
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 
+const ICON_YEAR='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>',ICON_MONTH='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 5v-2M15 5v-2"/></svg>';
 /* ---------- settings ---------- */
 const S={theme:store.get('theme','auto'),fest:store.get('fest',true),pay:store.get('pay',true),nat:store.get('nat',true),greg:store.get('greg',true),school:store.get('school',true),salaryDay:store.get('salaryDay',25),salaryShift:store.get('salaryShift',true),reminder:store.get('reminder','d1'),
   prOn:store.get('prOn',true),prCity:store.get('prCity','abha'),prLat:store.get('prLat',18.2164),prLng:store.get('prLng',42.5053),prMethod:store.get('prMethod','umalqura'),prAsr:store.get('prAsr','standard'),firstAdhanMin:store.get('firstAdhanMin',30)};
@@ -945,7 +976,7 @@ function setChrome(year){
   ['cal','legend','evHead','evList'].forEach(id=>$(id).style.display=year?'none':'');
   $('yearGrid').style.display=year?'block':'none';
   $('seasonChip').hidden=year;
-  $('viewToggle').textContent=year?'▢':'▦';
+  $('viewToggle').innerHTML=year?ICON_MONTH:ICON_YEAR;
   $('viewToggle').setAttribute('aria-label',year?'عرض الشهر':'عرض السنة');
 }
 
@@ -1807,6 +1838,39 @@ bind('optFest','fest');bind('optPay','pay');bind('optNat','nat');bind('optGreg',
 
 render();
 if(cur.y===gregToHijri(dayUTC(today.getFullYear(),today.getMonth(),today.getDate())).y)selKey=null;
+/* ---------- update prompt ----------
+   On launch, when the app comes back to the foreground, and every 30 minutes, read version.json from the site.
+   If it lists a newer version than APP_VERSION, show a bar asking to update; "تحديث الآن" refreshes the cache and reloads.
+   When publishing a new version: raise APP_VERSION here AND "version" in version.json to the same number. */
+const APP_VERSION='4.6';
+(function(){
+  if(location.protocol==='file:')return;
+  const num=v=>String(v||'0').split('.').map(x=>parseInt(x,10)||0);
+  function newer(a,b){const A=num(a),B=num(b);for(let i=0;i<Math.max(A.length,B.length);i++){const d=(A[i]||0)-(B[i]||0);if(d)return d>0;}return false;}
+  let shown=false,checking=false;
+  async function check(){
+    if(shown||checking||document.hidden||!navigator.onLine)return;checking=true;
+    try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&newer(j.version,APP_VERSION))show(j);}}catch(e){}
+    checking=false;
+  }
+  function show(j){
+    shown=true;
+    const bar=document.createElement('div');bar.className='upd-bar';bar.setAttribute('role','status');
+    const t=document.createElement('div');t.className='upd-t';t.textContent='🔔 تحديث جديد متوفر · الإصدار '+arNum(String(j.version));
+    if(j.notes){const sm=document.createElement('small');sm.textContent=String(j.notes);t.appendChild(sm);}
+    const go=document.createElement('button');go.className='upd-go';go.textContent='تحديث الآن';
+    const x=document.createElement('button');x.className='upd-x';x.setAttribute('aria-label','لاحقًا');x.textContent='✕';
+    go.addEventListener('click',async()=>{go.disabled=true;go.textContent='جاري التحديث…';
+      try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)await reg.update();}catch(e){}
+      try{await fetch('./',{cache:'reload'});await fetch('./index.html',{cache:'reload'});}catch(e){}
+      location.reload();});
+    x.addEventListener('click',()=>{bar.remove();});   // asks again next launch
+    bar.append(t,go,x);document.body.appendChild(bar);
+  }
+  setTimeout(check,3000);
+  setInterval(check,30*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+})();
 /* keep "today" and the next-prayer countdown fresh while the app stays open or comes back from background */
 (function(){
   function dayKey(){const n=new Date();return n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate();}
