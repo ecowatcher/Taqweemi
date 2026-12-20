@@ -123,6 +123,27 @@ jobs:
           rm -f ks.enc
           echo "SIGNED_STABLE=1" >> "$GITHUB_ENV"
 
+      - name: Sign with that key explicitly
+        # setup-android points Gradle's user home elsewhere, so ~/.android/debug.keystore was ignored and every
+        # build got a fresh random key (each APK refused to install over the last). Name the keystore directly.
+        if: env.SIGNED_STABLE == '1'
+        run: |
+          ks="$HOME/.android/debug.keystore"
+          test -s "$ks"
+          python3 - "$ks" <<'PYEOF'
+          import re, sys
+          p = 'android/app/build.gradle'
+          s = open(p).read()
+          block = ('    signingConfigs {\n        debug {\n            storeFile file("%s")\n'
+                   '            storePassword "android"\n            keyAlias "androiddebugkey"\n'
+                   '            keyPassword "android"\n        }\n    }\n' % sys.argv[1])
+          s, n = re.subn(r'^android \{\n', lambda m: m.group(0) + block, s, count=1, flags=re.M)
+          assert n == 1, 'android { block not found'
+          open(p, 'w').write(s)
+          PYEOF
+          grep -n -A6 'signingConfigs' android/app/build.gradle
+          echo "KS_SHA256=$(keytool -list -v -keystore "$ks" -storepass android -alias androiddebugkey | grep -m1 'SHA256:' | awk '{print $2}')" >> "$GITHUB_ENV"
+
       - name: Add adhan sound (first two takbeers)
         # Upload an adhan recording as resources/adhan-source.<mp3|m4a|ogg|wav|aac|opus>, or list URLs in resources/adhan-source.url; the build keeps only
         # the opening «الله أكبر الله أكبر» (the first two phrases, at most 22 s). Without it the old tone is used.
@@ -165,6 +186,15 @@ jobs:
         run: |
           chmod +x android/gradlew
           cd android && ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Check the APK carries the stable key
+        if: env.SIGNED_STABLE == '1'
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          got=$("$signer" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          want=$(echo "$KS_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
+          echo "::notice title=Signing key::SHA-256 $got"
+          if [ "$got" != "$want" ]; then echo "::error::APK is signed with $got, not the stable key $want"; exit 1; fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
