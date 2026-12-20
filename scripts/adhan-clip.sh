@@ -2,9 +2,9 @@
 # Cut the opening takbeers ("الله أكبر الله أكبر") from an adhan recording.
 # Usage: adhan-clip.sh <input-audio> <output.ogg> [max_seconds] [phrases]
 # Finds the voice phrases (see adhan-segments.py), keeps the first N (default 2), never longer than
-# max_seconds (default 14), adds short fades and evens out the loudness.
+# max_seconds (default 22), adds short fades and evens out the loudness.
 set -euo pipefail
-in="$1"; out="$2"; max="${3:-14}"; phrases="${4:-2}"
+in="$1"; out="$2"; max="${3:-22}"; phrases="${4:-2}"
 here="$(cd "$(dirname "$0")" && pwd)"
 segs=$(python3 -I "$here/adhan-segments.py" "$in" 60)
 echo "phrases found (start end, seconds):"; echo "$segs" | head -8

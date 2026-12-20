@@ -125,7 +125,7 @@ jobs:
 
       - name: Add adhan sound (first two takbeers)
         # Upload an adhan recording as resources/adhan-source.<mp3|m4a|ogg|wav|aac|opus>, or list URLs in resources/adhan-source.url; the build keeps only
-        # the opening «الله أكبر الله أكبر» (cut at the second pause, at most 14 s). Without it the old tone is used.
+        # the opening «الله أكبر الله أكبر» (the first two phrases, at most 22 s). Without it the old tone is used.
         run: |
           mkdir -p android/app/src/main/res/raw
           src=$(ls resources/adhan-source.* 2>/dev/null | grep -v '\.url$' | head -1 || true)
@@ -139,7 +139,7 @@ jobs:
           fi
           if [ -n "$src" ]; then
             command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-            bash scripts/adhan-clip.sh "$src" android/app/src/main/res/raw/adhan.ogg 14 2
+            bash scripts/adhan-clip.sh "$src" android/app/src/main/res/raw/adhan.ogg 22 2
           else
             echo "::warning::No adhan recording found: using the old test tone."
             cp resources/adhan.wav android/app/src/main/res/raw/adhan.wav

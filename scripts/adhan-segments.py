@@ -34,10 +34,10 @@ for i, v in enumerate(sm):
         runs.append(cur); cur = None
 if cur is not None:
     runs.append(cur)
-# join runs split by gaps shorter than a breath (0.4 s), drop blips under 0.6 s
+# join runs split by gaps shorter than a breath (0.9 s), drop blips under 0.6 s
 merged = []
 for r in runs:
-    if merged and (r[0] - merged[-1][1]) * WIN < 0.4:
+    if merged and (r[0] - merged[-1][1]) * WIN < 0.9:
         merged[-1][1] = r[1]
     else:
         merged.append(list(r))
