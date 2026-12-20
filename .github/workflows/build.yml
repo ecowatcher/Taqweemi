@@ -124,16 +124,24 @@ jobs:
           echo "SIGNED_STABLE=1" >> "$GITHUB_ENV"
 
       - name: Add adhan sound (first two takbeers)
-        # Upload any adhan recording as resources/adhan-source.<mp3|m4a|ogg|wav|aac|opus>; the build keeps only
+        # Upload an adhan recording as resources/adhan-source.<mp3|m4a|ogg|wav|aac|opus>, or list URLs in resources/adhan-source.url; the build keeps only
         # the opening «الله أكبر الله أكبر» (cut at the second pause, at most 14 s). Without it the old tone is used.
         run: |
           mkdir -p android/app/src/main/res/raw
-          src=$(ls resources/adhan-source.* 2>/dev/null | head -1 || true)
+          src=$(ls resources/adhan-source.* 2>/dev/null | grep -v '\.url$' | head -1 || true)
+          if [ -z "$src" ] && [ -f resources/adhan-source.url ]; then
+            # a freely licensed recording fetched at build time (source and licence in resources/ADHAN-CREDITS.md)
+            for u in $(grep -E '^https://' resources/adhan-source.url); do
+              if curl -fsSL --retry 3 "$u" -o /tmp/adhan-source.mp3 && [ -s /tmp/adhan-source.mp3 ]; then
+                src=/tmp/adhan-source.mp3; echo "::notice title=Adhan source::$u sha256 $(sha256sum "$src" | cut -d' ' -f1)"; break
+              fi
+            done
+          fi
           if [ -n "$src" ]; then
             command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
             bash scripts/adhan-clip.sh "$src" android/app/src/main/res/raw/adhan.ogg 14 2
           else
-            echo "::warning::No resources/adhan-source.* file: using the old test tone."
+            echo "::warning::No adhan recording found: using the old test tone."
             cp resources/adhan.wav android/app/src/main/res/raw/adhan.wav
           fi
           ls -la android/app/src/main/res/raw/
