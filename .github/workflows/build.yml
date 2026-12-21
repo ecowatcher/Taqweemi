@@ -69,6 +69,9 @@ jobs:
           cp native/android/*.java "$dir/"
           # home-screen widget: layout, look, provider info and the receiver entry
           cp -r native/android/res/. android/app/src/main/res/
+          # app icon and launch screen (icon files come from resources/icon.png)
+          sed -i 's#@drawable/splash<#@drawable/splash_tq<#g' android/app/src/main/res/values/styles.xml
+          grep -q splash_tq android/app/src/main/res/values/styles.xml
           sed -i 's#</application>#    <receiver android:name=".PrayerWidget" android:exported="true" android:label="الصلاة القادمة">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_widget_info" />\n        </receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -q PrayerWidget android/app/src/main/AndroidManifest.xml
           # let the installer read downloaded updates (app-specific Download folder)
