@@ -1,6 +1,6 @@
 {
   "name": "hijri-calendar",
-  "version": "4.10.0",
+  "version": "4.11.0",
   "private": true,
   "description": "التقويم الهجري · أم القرى — تطبيق أصلي مع تنبيهات الصلاة",
   "scripts": {
