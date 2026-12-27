@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- night mode wins over the API-level qualifier, so both bars are teal at night on every version -->
+<resources>
+    <color name="tq_status">#0B3B3C</color>
+    <color name="tq_nav">#0B3B3C</color>
+</resources>

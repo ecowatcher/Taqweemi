@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- System bars before Android 15, until the web layer calls Bars.setColors for its own theme.
+     Day: cream bars with dark icons. Night (values-night): teal bars with light icons.
+     The navigation bar stays teal on Android 7, which cannot draw dark navigation buttons (cream from values-v26). -->
+<resources>
+    <color name="tq_status">#FAF0DC</color>
+    <color name="tq_nav">#0B3B3C</color>
+</resources>

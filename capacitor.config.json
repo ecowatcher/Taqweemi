@@ -4,10 +4,5 @@
   "webDir": "www",
   "android": {
     "backgroundColor": "#0B3B3C"
-  },
-  "plugins": {
-    "SystemBars": {
-      "style": "DARK"
-    }
   }
 }
