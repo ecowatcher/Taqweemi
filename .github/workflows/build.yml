@@ -223,7 +223,13 @@ jobs:
           XML
 
       - name: Sync Capacitor
-        run: npx cap sync android
+        run: |
+          npx cap sync android
+          # the npm plugins the web layer calls must be registered (auto-loaded from capacitor.plugins.json)
+          cat android/app/src/main/assets/capacitor.plugins.json
+          for p in app local-notifications filesystem share; do
+            grep -q "\"@capacitor/$p\"" android/app/src/main/assets/capacitor.plugins.json
+          done
 
       - name: Build debug APK
         run: |
