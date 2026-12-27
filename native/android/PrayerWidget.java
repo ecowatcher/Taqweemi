@@ -58,7 +58,7 @@ public class PrayerWidget extends AppWidgetProvider {
                     if (cityToday.equals(day.optString("date"))) { hijri = day.optString("hijri"); break; }
                 }
             }
-            v.setTextViewText(R.id.w_hijri, hijri.isEmpty() ? "التقويم الهجري" : hijri);
+            v.setTextViewText(R.id.w_hijri, hijri.isEmpty() ? "تقويمي" : hijri);
             v.setTextViewText(R.id.w_city, d.optString("city", ""));
             if (next != null) {
                 nextAt = next.getLong("at");
