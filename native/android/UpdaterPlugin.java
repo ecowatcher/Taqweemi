@@ -132,8 +132,14 @@ public class UpdaterPlugin extends Plugin {
             call.reject("URL not allowed");
             return;
         }
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        getContext().startActivity(i);
+        // an uncaught exception in a plugin method crashes the whole app (Capacitor rethrows it)
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            call.reject("No browser: " + e.getMessage());
+            return;
+        }
         call.resolve();
     }
 
@@ -145,11 +151,16 @@ public class UpdaterPlugin extends Plugin {
             call.reject("APK not downloaded");
             return;
         }
-        Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", f);
-        Intent i = new Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        ctx.startActivity(i);
+        try {
+            Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Exception e) {
+            call.reject("Install failed: " + e.getMessage());
+            return;
+        }
         call.resolve();
     }
 }
