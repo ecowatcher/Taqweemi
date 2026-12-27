@@ -33,6 +33,7 @@ public class PrayerWidget extends AppWidgetProvider {
 
     static void refreshAll(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+        if (mgr == null) return;                      // devices without the widget service
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, PrayerWidget.class));
         if (ids == null || ids.length == 0) return;
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.prayer_widget);
@@ -49,7 +50,7 @@ public class PrayerWidget extends AppWidgetProvider {
             }
             String hijri = "";
             if (days != null && days.length() > 0) {
-                hijri = days.getJSONObject(0).optString("hijri");
+                // only today's entry: once the pushed days run out, show «تقويمي» rather than an old date
                 for (int i = 0; i < days.length(); i++) {
                     JSONObject day = days.getJSONObject(i);
                     SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
@@ -58,7 +59,7 @@ public class PrayerWidget extends AppWidgetProvider {
                     if (cityToday.equals(day.optString("date"))) { hijri = day.optString("hijri"); break; }
                 }
             }
-            v.setTextViewText(R.id.w_hijri, hijri.isEmpty() ? "التقويم الهجري" : hijri);
+            v.setTextViewText(R.id.w_hijri, hijri.isEmpty() ? "تقويمي" : hijri);
             v.setTextViewText(R.id.w_city, d.optString("city", ""));
             if (next != null) {
                 nextAt = next.getLong("at");

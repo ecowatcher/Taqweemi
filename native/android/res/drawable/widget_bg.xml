@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- deep teal card with a gold hairline, matching the app icon -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#F20B1F3A" />
+    <gradient android:angle="315" android:startColor="#0B3B3C" android:endColor="#0A5552" />
+    <stroke android:width="1dp" android:color="#59D9A928" />
     <corners android:radius="24dp" />
 </shape>

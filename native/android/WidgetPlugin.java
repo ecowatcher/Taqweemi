@@ -13,9 +13,15 @@ public class WidgetPlugin extends Plugin {
     public void update(PluginCall call) {
         String data = call.getString("data");
         if (data == null) { call.reject("no data"); return; }
-        Context ctx = getContext();
-        ctx.getSharedPreferences(PrayerWidget.PREFS, Context.MODE_PRIVATE).edit().putString("data", data).apply();
-        PrayerWidget.refreshAll(ctx);
+        // an uncaught exception in a plugin method crashes the whole app (Capacitor rethrows it)
+        try {
+            Context ctx = getContext();
+            ctx.getSharedPreferences(PrayerWidget.PREFS, Context.MODE_PRIVATE).edit().putString("data", data).apply();
+            PrayerWidget.refreshAll(ctx);
+        } catch (Exception e) {
+            call.reject("Widget update failed: " + e.getMessage());
+            return;
+        }
         call.resolve();
     }
 }

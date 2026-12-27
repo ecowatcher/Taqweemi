@@ -60,7 +60,13 @@ jobs:
 
       - name: Add prayer-alarm permissions
         run: |
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          # fail loudly if the sed matched nothing: without REQUEST_INSTALL_PACKAGES the in-app updater cannot install
+          grep -q REQUEST_INSTALL_PACKAGES android/app/src/main/AndroidManifest.xml
+          grep -q USE_EXACT_ALARM android/app/src/main/AndroidManifest.xml
+          # «موقعي (GPS)»: Capacitor's WebView geolocation prompt can only ask for these at run time if they are declared
+          grep -q ACCESS_COARSE_LOCATION android/app/src/main/AndroidManifest.xml
+          grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
 
       - name: Add native battery / exact-alarm plugin
         run: |
@@ -72,12 +78,43 @@ jobs:
           # app icon and launch screen (icon files come from resources/icon.png)
           sed -i 's#@drawable/splash<#@drawable/splash_tq<#g' android/app/src/main/res/values/styles.xml
           grep -q splash_tq android/app/src/main/res/values/styles.xml
+          # brand teal for the Android 12+ launch screen; day/night brand colours for the system bars and the
+          # window behind the page (res/values*/tq_bars.xml); stops the build if Capacitor's template no longer has these styles
+          python3 - <<'PYEOF'
+          import re
+          p = 'android/app/src/main/res/values/styles.xml'
+          s = open(p, encoding='utf-8').read()
+          def add(style, items):
+              global s
+              m = re.search(r'<style name="%s"[^>]*>.*?(</style>)' % re.escape(style), s, re.S)
+              assert m, 'style %s not found in %s' % (style, p)
+              body = ''.join('    <item name="%s">%s</item>\n    ' % kv for kv in items)
+              s = s[:m.start(1)] + body + s[m.start(1):]
+          add('AppTheme.NoActionBarLaunch', [
+              ('windowSplashScreenBackground', '@color/tq_teal'),
+              ('windowSplashScreenAnimatedIcon', '@mipmap/ic_launcher_foreground'),
+              ('postSplashScreenTheme', '@style/AppTheme.NoActionBar')])
+          add('AppTheme.NoActionBar', [
+              ('android:statusBarColor', '@color/tq_status'),
+              ('android:navigationBarColor', '@color/tq_nav'),
+              ('android:windowBackground', '@color/tq_status')])
+          open(p, 'w', encoding='utf-8').write(s)
+          PYEOF
+          cat android/app/src/main/res/values/styles.xml
+          grep -q windowSplashScreenBackground android/app/src/main/res/values/styles.xml
+          grep -q 'android:statusBarColor' android/app/src/main/res/values/styles.xml
           sed -i 's#</application>#    <receiver android:name=".PrayerWidget" android:exported="true" android:label="الصلاة القادمة">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_widget_info" />\n        </receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -q PrayerWidget android/app/src/main/AndroidManifest.xml
           # let the installer read downloaded updates (app-specific Download folder)
           fp=android/app/src/main/res/xml/file_paths.xml
           test -f "$fp"
-          sed -i 's#</paths>#    <external-files-path name="updates" path="Download/" />\n</paths>#' "$fp"
+          sed -i 's#</paths>#    <external-files-path name="updates" path="Download/" />\n    <files-path name="app_files" path="." />\n</paths>#' "$fp"
+          grep -q 'name="updates"' "$fp"
+          # @capacitor/share hands files out through this same provider: Directory.Cache and the external dirs come
+          # from Capacitor's template (cache-path / external-path), Directory.Data from app_files above
+          grep -q 'name="app_files"' "$fp"
+          grep -q '<cache-path' "$fp"
+          grep -q '<external-path' "$fp"
 
       - name: Set version and build number
         run: |
@@ -87,6 +124,9 @@ jobs:
           printf '{"build":%s,"version":"%s"}\n' "${{ github.run_number }}" "$ver" > www/build.json
           sed -i -E "s/versionCode [0-9]+/versionCode $((1000 + ${{ github.run_number }}))/; s/versionName \"[^\"]*\"/versionName \"$ver\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
+          # a silent no-op here would ship versionCode 1: every installed phone would refuse it as a downgrade
+          grep -qw "versionCode $((1000 + ${{ github.run_number }}))" android/app/build.gradle
+          grep -qF "versionName \"$ver\"" android/app/build.gradle
 
       - name: Use the stable signing key (so each update installs over the last)
         # Phone-friendly: add ONE secret, SIGNING_PASSPHRASE (any long random text).
@@ -183,7 +223,13 @@ jobs:
           XML
 
       - name: Sync Capacitor
-        run: npx cap sync android
+        run: |
+          npx cap sync android
+          # the npm plugins the web layer calls must be registered (auto-loaded from capacitor.plugins.json)
+          cat android/app/src/main/assets/capacitor.plugins.json
+          for p in app local-notifications filesystem share; do
+            grep -q "\"@capacitor/$p\"" android/app/src/main/assets/capacitor.plugins.json
+          done
 
       - name: Build debug APK
         run: |
@@ -198,6 +244,9 @@ jobs:
           want=$(echo "$KS_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
           echo "::notice title=Signing key::SHA-256 $got"
           if [ "$got" != "$want" ]; then echo "::error::APK is signed with $got, not the stable key $want"; exit 1; fi
+          # the key the published releases are signed with; any other key would stop updates installing
+          pinned=a954377ff0686f3e399629c01da991c2ebefc66423641b215c30a8bdfac41c40
+          if [ "$got" != "$pinned" ]; then echo "::error::APK is signed with $got, not the published key $pinned"; exit 1; fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -213,4 +262,5 @@ jobs:
           NOTES: ${{ github.event.head_commit.message }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk taqweemi.apk
-          gh release create "v$APP_VER" taqweemi.apk --title "تقويمي $APP_VER" --notes "${NOTES:-تحديث}" --target "$GITHUB_SHA"
+          # --latest: the app reads releases/latest, so this build must become it whatever its version number
+          gh release create "v$APP_VER" taqweemi.apk --latest --title "تقويمي $APP_VER" --notes "${NOTES:-تحديث}" --target "$GITHUB_SHA"
