@@ -75,6 +75,31 @@ jobs:
           # app icon and launch screen (icon files come from resources/icon.png)
           sed -i 's#@drawable/splash<#@drawable/splash_tq<#g' android/app/src/main/res/values/styles.xml
           grep -q splash_tq android/app/src/main/res/values/styles.xml
+          # brand teal for the Android 12+ launch screen, the system bars and the window behind the page;
+          # stops the build if Capacitor's template no longer has these styles
+          python3 - <<'PYEOF'
+          import re
+          p = 'android/app/src/main/res/values/styles.xml'
+          s = open(p, encoding='utf-8').read()
+          def add(style, items):
+              global s
+              m = re.search(r'<style name="%s"[^>]*>.*?(</style>)' % re.escape(style), s, re.S)
+              assert m, 'style %s not found in %s' % (style, p)
+              body = ''.join('    <item name="%s">%s</item>\n    ' % kv for kv in items)
+              s = s[:m.start(1)] + body + s[m.start(1):]
+          add('AppTheme.NoActionBarLaunch', [
+              ('windowSplashScreenBackground', '@color/tq_teal'),
+              ('windowSplashScreenAnimatedIcon', '@mipmap/ic_launcher_foreground'),
+              ('postSplashScreenTheme', '@style/AppTheme.NoActionBar')])
+          add('AppTheme.NoActionBar', [
+              ('android:statusBarColor', '@color/tq_teal'),
+              ('android:navigationBarColor', '@color/tq_teal'),
+              ('android:windowBackground', '@color/tq_teal')])
+          open(p, 'w', encoding='utf-8').write(s)
+          PYEOF
+          cat android/app/src/main/res/values/styles.xml
+          grep -q windowSplashScreenBackground android/app/src/main/res/values/styles.xml
+          grep -q 'android:statusBarColor' android/app/src/main/res/values/styles.xml
           sed -i 's#</application>#    <receiver android:name=".PrayerWidget" android:exported="true" android:label="الصلاة القادمة">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_widget_info" />\n        </receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -q PrayerWidget android/app/src/main/AndroidManifest.xml
           # let the installer read downloaded updates (app-specific Download folder)

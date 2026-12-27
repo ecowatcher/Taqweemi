@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- تقويمي brand colours, shared by the launch screen, the system bars and the home-screen widget -->
+<resources>
+    <color name="tq_teal">#0B3B3C</color>
+    <color name="tq_teal_2">#0A5552</color>
+    <color name="tq_cream">#FAF0DC</color>
+    <color name="tq_gold">#D9A928</color>
+    <color name="tq_gold_deep">#B8860B</color>
+</resources>
