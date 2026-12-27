@@ -60,10 +60,13 @@ jobs:
 
       - name: Add prayer-alarm permissions
         run: |
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
           # fail loudly if the sed matched nothing: without REQUEST_INSTALL_PACKAGES the in-app updater cannot install
           grep -q REQUEST_INSTALL_PACKAGES android/app/src/main/AndroidManifest.xml
           grep -q USE_EXACT_ALARM android/app/src/main/AndroidManifest.xml
+          # «موقعي (GPS)»: Capacitor's WebView geolocation prompt can only ask for these at run time if they are declared
+          grep -q ACCESS_COARSE_LOCATION android/app/src/main/AndroidManifest.xml
+          grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
 
       - name: Add native battery / exact-alarm plugin
         run: |
@@ -105,8 +108,13 @@ jobs:
           # let the installer read downloaded updates (app-specific Download folder)
           fp=android/app/src/main/res/xml/file_paths.xml
           test -f "$fp"
-          sed -i 's#</paths>#    <external-files-path name="updates" path="Download/" />\n</paths>#' "$fp"
+          sed -i 's#</paths>#    <external-files-path name="updates" path="Download/" />\n    <files-path name="app_files" path="." />\n</paths>#' "$fp"
           grep -q 'name="updates"' "$fp"
+          # @capacitor/share hands files out through this same provider: Directory.Cache and the external dirs come
+          # from Capacitor's template (cache-path / external-path), Directory.Data from app_files above
+          grep -q 'name="app_files"' "$fp"
+          grep -q '<cache-path' "$fp"
+          grep -q '<external-path' "$fp"
 
       - name: Set version and build number
         run: |
