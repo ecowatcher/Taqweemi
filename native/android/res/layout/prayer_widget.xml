@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- RemoteViews: only LinearLayout, TextView and Chronometer here (a plain <View> would break the widget) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
@@ -6,7 +7,7 @@
     android:orientation="vertical"
     android:gravity="center"
     android:layoutDirection="rtl"
-    android:padding="14dp"
+    android:padding="16dp"
     android:background="@drawable/widget_bg">
 
     <TextView
@@ -14,8 +15,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:textColor="#FFFFFFFF"
-        android:textSize="20sp"
+        android:textColor="@color/tq_cream"
+        android:textSize="18sp"
         android:textStyle="bold"
         android:maxLines="1"
         android:ellipsize="end"
@@ -27,27 +28,30 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:gravity="center"
-        android:textColor="#FFB9D8EA"
-        android:textSize="17sp"
+        android:textColor="@color/tq_gold"
+        android:textSize="16sp"
+        android:fontFamily="sans-serif-medium"
         android:maxLines="1"
         android:ellipsize="end"
-        android:text="—" />
+        android:text="الصلاة القادمة" />
 
     <Chronometer
         android:id="@+id/w_count"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:textColor="#FFFFFFFF"
-        android:textSize="26sp"
-        android:textStyle="bold" />
+        android:textColor="@color/tq_cream"
+        android:textSize="28sp"
+        android:fontFamily="sans-serif-medium" />
 
     <TextView
         android:id="@+id/w_city"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:gravity="center"
-        android:textColor="#CCFFFFFF"
-        android:textSize="13sp"
-        android:maxLines="1" />
+        android:textColor="#B3FAF0DC"
+        android:textSize="12sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
 </LinearLayout>
