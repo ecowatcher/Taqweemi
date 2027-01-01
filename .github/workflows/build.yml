@@ -208,7 +208,10 @@ jobs:
             echo "::warning::No adhan recording found: using the old test tone."
             cp resources/adhan.wav android/app/src/main/res/raw/adhan.wav
           fi
+          # second choice in Settings: «أذان القطامي», two takbeers, already cut (Android raw names: lower case and _)
+          cp resources/adhan-qatami.ogg android/app/src/main/res/raw/adhan_qatami.ogg
           ls -la android/app/src/main/res/raw/
+          test -s android/app/src/main/res/raw/adhan_qatami.ogg
 
       - name: Add notification icon
         run: |
