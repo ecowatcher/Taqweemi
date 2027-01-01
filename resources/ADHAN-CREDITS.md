@@ -7,3 +7,7 @@ The prayer alert plays the opening «الله أكبر الله أكبر» cut f
 - Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
 
 Changes: only the first two takbeers are kept; converted to mono Ogg Vorbis, faded in and out and loudness-normalised (`scripts/adhan-clip.sh`).
+
+## «أذان القطامي» (second sound choice)
+
+- `resources/adhan-qatami.ogg`: the opening two takbeers of an adhan recited by Sheikh Nasser Al-Qatami, 13.75 s, cut from a recording Salem provided and added at his request (January 2027). No open licence is stated for this recording.
